@@ -1,6 +1,5 @@
 # Deep Learning in Cybersecurity · Assignment 1
 
-**Bigabyl Galiya · CS-2417**
 
 This experiment compares class-weighted logistic regression, a random forest and a PyTorch MLP on CIC-IDS2017. On 329,874 clean test flows, the forest had the highest average precision (0.999632). It produced 302 false positives and 279 false negatives at its validation-selected threshold.
 
