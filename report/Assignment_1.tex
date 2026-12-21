@@ -1,0 +1,226 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx,booktabs,url}
+\title{Leakage-Free Data Preparation and MLP-Based Intrusion Detection on CIC-IDS2017}
+\author{\IEEEauthorblockN{Bigabyl Galiya}\IEEEauthorblockA{CS-2417\\Deep Learning in Cybersecurity, Assignment 1}}
+\begin{document}
+\maketitle
+\begin{abstract}
+A detector can score well on a traffic benchmark when repeated flows enter both training and test data. This study audited all eight CIC-IDS2017 machine-learning files and compared three binary classifiers on distinct flow vectors. Removing destination port, normalizing invalid measurements and excluding ambiguous vectors left 2,199,160 flows. No canonical feature hash crossed the resulting partitions. On the held-out test set, the validation-selected random forest achieved average precision of 0.99963, recall of 0.99447 and a false-positive rate of 0.108\%. A deliberately leaky random-row split placed 13.86\% of its test rows alongside exact labelled copies in training. Per-family counts and a three-seed neural-network comparison show how aggregate scores can conceal differences in detection coverage and computational cost.
+\end{abstract}
+\section{Introduction}
+A security operations centre is offered an intrusion detector with a claimed accuracy of 99.9\%. To interpret that number, the centre needs to know what counted as an independent test observation, how often an attack occurred, and how the operating threshold was chosen. An alert is a thresholded decision, whereas a ranking score orders flows for review. Two detectors with similar ranking quality can send different numbers of benign flows to an analyst.
+
+This experiment asks three questions. How many distinct observations remain once a flow is represented as the detector will see it? Does a small neural network improve on linear and tree-based classifiers trained on the same observations? How much do the reported results change if the same procedure is applied to a random split of unfiltered rows? On CIC-IDS2017, a flow summarizes packets collected on a scheduled testbed. Repetition gives a vector greater weight, and a copy in another partition can reward memorization. Arp \emph{et al.} discuss how sampling and evaluation choices influence security benchmarks \cite{arp}.
+
+\section{Data and audit}
+The Canadian Institute for Cybersecurity collected five days of lab traffic in July 2017 \cite{cic}. Monday was reserved for normal activity. Attacks were scheduled on later days alongside benign traffic. Monday therefore contributes a large benign reference population and a source of false positives. A Monday-only evaluation would have no positive class and could say nothing about attack recall. The eight files separate two Thursday and three Friday sessions. Table~\ref{tab:sessions} gives their raw class totals. The executed notebook preserves a second breakdown with every original attack family.
+
+\begin{table}[!ht]\centering\caption{Raw flows per capture session. Friday afternoon includes two files.}\label{tab:sessions}
+\begin{tabular}{lrr}\toprule Session & Benign & Attack\\\midrule
+Mon & 529,918 & 0\\
+Tue & 432,074 & 13,835\\
+Wed & 440,031 & 252,672\\
+Thu AM (web) & 168,186 & 2,180\\
+Thu PM (infiltration) & 288,566 & 36\\
+Fri AM (bot) & 189,067 & 1,966\\
+Fri PM (port scan) & 127,537 & 158,930\\
+Fri PM (DDoS) & 97,718 & 128,027\\
+\bottomrule\end{tabular}\end{table}
+
+All 78 numeric features were read as 32-bit floats. Equality and all subsequent row counts refer to that representation. The original attack name was retained for stratification and error analysis. Three web-attack names contained a damaged separator. Their subtype suffixes were mapped to consistent names before converting any attack to the positive class. The subtype and the source session were excluded from the predictors. The experiment used the original archive obtained from a public mirror and verified its reported MD5 \cite{mirror}.
+
+The audit in Table~\ref{tab:audit} distinguishes repeated \emph{labelled} rows from feature vectors with multiple family labels. The first count records excess rows beyond the first occurrence. The second counts distinct ambiguous vectors. Repeated labelled observations pose the most direct threat to a random row-level evaluation because both measurements and labels may be known for a test case. Choosing the majority label in an ambiguous group would impose a new target without independent evidence.
+
+\begin{table}[!ht]\centering\caption{Raw-data audit across all sessions, including port and redundant columns.}\label{tab:audit}
+\begin{tabular}{lr}\toprule Finding & Count\\\midrule
+Raw flows & 2,830,743\\
+Predictors & 78\\
+Repeated labelled rows & 331,200\\
+Conflicting vectors & 719\\
+NaN cells & 1,358\\
+Infinite cells & 4,376\\
+Negative cells & 2,446,321\\
+Constant columns & 8\\
+Exact column copies & 14\\
+Repaired label strings & 3\\
+\bottomrule\end{tabular}\end{table}
+
+Negative values were concentrated in the initial TCP-window measurements. The forward and backward columns contained 1,001,189 and 1,441,552 negatives respectively. The two rate columns contained all the nonfinite observations. Flow Bytes/s had 1,358 NaNs and 1,509 infinities. Flow Packets/s had 2,867 infinities. Other invalid values included 115 negative durations. The accompanying column audit lists counts even for features with zero anomalies. Numerical cleanup cannot correct a mislabelled flow with otherwise plausible measurements. Engelen \emph{et al.} found problems throughout the original collection and labelling process \cite{engelen}.
+
+\section{Method}
+\subsection{Identity of a flow and split construction}
+Column names were trimmed. Full-column equality confirmed seven nonconstant feature aliases, including the second forward-header-length column. Duplicate constant columns stayed until a training-only variance check. Destination port was excluded because an attack scheduled against one service can turn the port into a testbed shortcut. The choice costs potentially useful service context. It also changes which rows a detector can distinguish. Two rows differing only in port become indistinguishable after removal. Deduplicating first would leave both eligible for different partitions.
+
+Nonnegative measurements were clipped at zero if negative, with nonfinite values mapped to a common missing marker. Clipping avoids treating a sentinel as a measured window size. Its cost is that a negative window value becomes indistinguishable from a true zero. Hashes were computed before any fitted transformation, using canonical signed zero and a common missing representation. All rows in a group with multiple original labels were removed, even when two attack labels agreed at the binary level. This conservative choice preserves a well-defined family label.
+
+Of 2,830,743 raw rows, 83,116 belonged to ambiguous groups after canonicalization. Among the remaining rows, 548,467 repeated an eligible vector. Stable file ordering made the first occurrence a reproducible representative. The remaining 2,199,160 observations were assigned to train, validation and test in a 70/15/15 split, stratified by original family with seed 2417. Table~\ref{tab:splits} records the counts. All three pairwise intersections of canonical input hashes were empty. Deduplicating within each split separately would leave cross-split copies. The compressed manifest stores original integer row positions for each partition.
+
+\begin{table}[!ht]\centering\caption{Clean partitions after removal of conflicting and repeated vectors.}\label{tab:splits}
+\begin{tabular}{lrrr}\toprule Partition & Benign & Attack & Total\\\midrule
+Train & 1,304,087 & 235,325 & 1,539,412\\
+Validation & 279,447 & 50,427 & 329,874\\
+Test & 279,447 & 50,427 & 329,874\\
+\bottomrule\end{tabular}\end{table}
+
+\subsection{Fitting boundary}
+A fixed $\log(1+x)$ transformation reduced the range of byte counts and times. For each column, a mean calculated in log space on training observations replaced missing values. A fitted variance filter removed constants, and a standard scaler used training means and standard deviations. This produced 62 inputs. Header normalization, the port decision, nonfinite handling, clipping and the log transformation require no learned parameters. The imputer, variance filter and scaler learn from observed values. Fitting them globally would give training access to the held-out marginal distribution. The raw audit uses all rows to document schema and verify exact aliases, without selecting features by their relationship with the labels.
+
+\subsection{Baselines and neural training}
+Class-weighted logistic regression tests how far an additive linear boundary can go in the transformed features. A random forest introduces conditional splits on measurements such as packet counts and durations. These interactions are common in tabular flows, and a forest can represent separate decision regions with different thresholds. The baselines distinguish a benefit from nonlinearity from a benefit specific to a neural architecture.
+
+Both baselines were tuned using the same stratified 100,000-row training subset. Each candidate was ranked by average precision (AP) on the complete validation set. Table~\ref{tab:search} records all trials. The winning settings were refitted on all 1,539,412 training observations. The forest used 16 trees, square-root feature sampling and bootstrap class weights. Logistic regression used balanced class weights and an L2 penalty.
+
+\begin{table}[!ht]\centering\caption{Validation AP for every baseline hyperparameter tried.}\label{tab:search}
+\begin{tabular}{lcr}\toprule Baseline & Parameter & Validation AP\\\midrule
+Logistic & $C=0.1$ & 0.964852\\
+Logistic & $C=1$ & 0.963163\\
+Forest & depth 12 & 0.999296\\
+Forest & depth 20 & 0.999015\\
+\bottomrule\end{tabular}\end{table}
+
+The MLP has hidden layers of 32 and 16 units, each followed by ReLU and dropout at probability 0.1. A scalar logit drives a binary cross-entropy loss. Positive examples receive weight 5.542, the benign-to-attack ratio in the training split. This increases the contribution of a missed positive during optimization while retaining each training row once per shuffled epoch. The sigmoid output is a ranking score. Its numerical value need not equal the attack probability in another environment.
+
+Adam used a learning rate of 0.003, weight decay of $10^{-5}$ and batches of 4,096. The training loop saved the weights attaining the highest validation AP, with a limit of eight epochs and patience of two non-improving epochs. Monitoring the test set at each epoch would turn stopping time into a test-selected hyperparameter. The three runs changed initialization, shuffling and dropout while keeping partitions fixed. Seed 2417 was designated for test evaluation in advance. Table~\ref{tab:seeds} reports all three.
+
+\begin{table}[!ht]\centering\caption{MLP checkpoints selected on validation AP. Times include validation.}\label{tab:seeds}
+\begin{tabular}{rrrr}\toprule Seed & Epoch & AP & Fit (s)\\\midrule
+2417 & 7 & 0.999195 & 10.86\\
+2418 & 8 & 0.999182 & 10.16\\
+2419 & 8 & 0.999140 & 9.70\\
+\bottomrule\end{tabular}\end{table}
+\section{Results}
+\subsection{Model comparison}
+For each model, validation F1 was maximized over thresholds, taking the higher threshold in a tie. The model with the highest validation AP was designated for detailed error analysis. Only then were the clean test features transformed and scored once per model. The same stored scores supplied all test metrics. AP weights precision by the increment in recall as the threshold sweeps down. Accuracy weights each correct benign flow equally with a correct attack detection, obscuring alert workload and minority-class ranking.
+
+\begin{table*}[!t]\centering\caption{Clean held-out comparison. AP denotes non-interpolated PR-AUC. Inference is the median of five warm CPU runs on 10,000 preprocessed validation flows.}\label{tab:results}
+\begin{tabular}{lrrrrrrrrrr}\toprule Model & Threshold & AP & F1 & Precision & Recall & FPR & ROC-AUC & Accuracy & Fit (s) & Infer (ms)\\\midrule
+Logistic & 0.80102 & 0.96208 & 0.92524 & 0.92599 & 0.92448 & 0.01333 & 0.99346 & 0.97716 & 11.63 & 2.45\\
+Forest & 0.54644 & 0.99963 & 0.99424 & 0.99401 & 0.99447 & 0.00108 & 0.99991 & 0.99824 & 72.87 & 13.83\\
+MLP & 0.82146 & 0.99925 & 0.99043 & 0.99114 & 0.98973 & 0.00160 & 0.99984 & 0.99708 & 10.86 & 0.62\\
+\bottomrule\end{tabular}\end{table*}
+
+Table~\ref{tab:results} gives ranking, thresholded performance and cost on the same task. The random forest led on AP and F1, and reduced the false-positive rate relative to both alternatives. The forest took 72.9 seconds to fit and 13.8 ms to score 10,000 flows. If the objective is to reduce the alert queue under the chosen F1 rule, the forest's cost is justified on this CPU. If batch scoring time is the main constraint, the neural network scored the same 10,000 flows in 0.62 ms. Feature extraction and preprocessing are excluded from all three timing measurements.
+
+The MLP contains 2,561 trainable parameters. Its three validation APs had mean 0.999172 and sample SD 0.000029. The spread between the highest and lowest neural runs was about 0.000055. The clean test AP gap between the selected forest and the designated MLP exceeded this spread, although one fixed split and three initializations do not establish a confidence interval for their difference. Figure~\ref{fig:curves} separates fitting loss from checkpoint selection. Weighted loss and AP can move differently because AP depends on score order.
+
+\begin{figure}[!ht]\centering\includegraphics[width=\columnwidth]{curves.png}
+\caption{Weighted training and validation loss (left) and validation AP (right), by MLP seed.}\label{fig:curves}\end{figure}
+
+\subsection{False alarms and missed attacks}
+Table~\ref{tab:confusion} gives the forest's confusion matrix at its frozen operating point. Precision uses all alerts as its denominator, whereas FPR uses all benign flows. At a million daily flows with benign fraction $b$, estimated daily false alarms are $10^6 b\,\mathrm{FPR}$. At the clean test mixture this gives approximately 916 benign alerts per day. With a million \emph{benign} flows the same rate gives 1,081. These projections assume that the conditional false-positive rate carries over. A different prevalence also changes precision.
+
+\begin{table}[!ht]\centering\caption{Random-forest confusion matrix at the validation-selected threshold.}\label{tab:confusion}
+\begin{tabular}{lrr}\toprule & Predicted benign & Predicted attack\\\midrule
+Actual benign & 279,145 & 302\\
+Actual attack & 279 & 50,148\\
+\bottomrule\end{tabular}\end{table}
+
+Table~\ref{tab:families} retains the denominator for each family. The forest missed 108 DoS Hulk flows, more than for any other individual label, despite recall above 99.5\% for that family. Bot traffic had 40 misses in 210 flows, so the smaller absolute count represents a much larger fraction. There were also 32 misses among 483 SSH-Patator flows and 26 among 220 web brute-force flows. For the three smallest classes the table records detected and total counts only.
+
+\begin{table}[!ht]\centering\caption{Test detection by original attack family. Small classes are shown as counts only.}\label{tab:families}
+\begin{tabular}{lrr}\toprule Family & Detected / total & Recall\\\midrule
+Bot & 170 / 210 & 0.8095\\
+DDoS & 19,186 / 19,202 & 0.9992\\
+DoS GoldenEye & 1,524 / 1,542 & 0.9883\\
+DoS Hulk & 25,796 / 25,904 & 0.9958\\
+DoS Slowhttptest & 777 / 784 & 0.9911\\
+DoS slowloris & 800 / 806 & 0.9926\\
+FTP-Patator & 886 / 890 & 0.9955\\
+Heartbleed & 2 / 2 & ---\\
+Infiltration & 3 / 6 & ---\\
+PortScan & 268 / 277 & 0.9675\\
+SSH-Patator & 451 / 483 & 0.9337\\
+Web: Brute Force & 194 / 220 & 0.8818\\
+Web: Sql Injection & 0 / 3 & ---\\
+Web: XSS & 91 / 98 & 0.9286\\
+\bottomrule\end{tabular}\end{table}
+
+Six false positives and six false negatives were drawn with a fixed seed from the error pool. Four of the six misses and two of the six false positives had two forward packets and zero backward packets. Three other false positives each had three packets in both directions and lasted about one second. One missed GoldenEye flow had 17 forward and five backward packets, so the low-count pattern does not describe every error. Row indices, scores and packet counts appear in the notebook. The sample illustrates shared aggregate measurements and cannot determine a causal mechanism.
+
+\section{Leakage experiment}
+The control retained the forest's selected depth, ensemble size, feature definitions, split proportions, class weighting and validation threshold rule. It restored all raw observations, including ambiguous and repeated rows. Preprocessing was fitted once on the full population. Labelled-copy overlap was measured on all original features plus the family. A second check counted test rows sharing canonical model inputs with training, ignoring port and family.
+
+There were 58,838 exact labelled test copies among 424,612 naive test rows (13.86\%). Under canonical model inputs, 104,182 test rows had a training match. These are test-row counts, so a frequent repeated flow can contribute multiple times. The clean counterpart is zero in each pairwise comparison. Table~\ref{tab:leak} gives the direction and magnitude of the changes.
+
+\begin{table}[!ht]\centering\caption{Random-forest leakage control. Differences are naive minus clean, on the original scale of each metric.}\label{tab:leak}
+\begin{tabular}{lrrr}\toprule Metric & Clean & Naive & Difference\\\midrule
+AP & 0.99963 & 0.99877 & -0.00086\\
+F1 & 0.99424 & 0.99111 & -0.00313\\
+Precision & 0.99401 & 0.99545 & +0.00144\\
+Recall & 0.99447 & 0.98680 & -0.00767\\
+FPR & 0.00108 & 0.00111 & +0.00002\\
+ROC-AUC & 0.99991 & 0.99970 & -0.00022\\
+Accuracy & 0.99824 & 0.99651 & -0.00173\\
+Training (s) & 72.87247 & 84.57512 & +11.70266\\
+Inference (ms/10k) & 13.82510 & 14.13560 & +0.31050\\
+\bottomrule\end{tabular}\end{table}
+
+Precision increased from 0.99401 to 0.99545, but AP fell from 0.99963 to 0.99877. Recall changed most among the dimensionless metrics, falling by 0.00767. The naive validation threshold was higher (0.71515 versus 0.54644), a shift consistent with increased precision and reduced recall. There is no measured AP inflation to report in this run. Repetition changes the weight of individual flow patterns, and many observations have identical measurements and labels on both sides. Fitting transformations globally adds a second information path. Trees usually preserve their feature ordering under scaling, so this design cannot attribute a change to the scaler alone. Retaining ambiguous observations and copies also changes the test population and prevalence. A reviewer could request per-split identifiers, the hash definition, train-only fitting code and a test-row overlap count. The public manifest allows that check independently of the reported metrics.
+
+\section{Discussion and limitations}
+The clean comparison describes distinct canonical flows from one capture week. Different observations from the same device, application or scheduled attack may appear on both sides. The test set is informative about within-benchmark discrimination. A claim about another organisation or a future capture would require a different evaluation design and independently collected labels. Monday's benign-only period and the concentration of particular attack families on other days make a day-held-out test a distinct question.
+
+A vendor's accuracy claim needs the test prevalence, operating threshold, overlap policy and error counts. In this test set an always-benign classifier already achieves 84.71\% accuracy and detects no attacks. The forest achieved 99.824\% accuracy while missing 279 attacks and generating 302 false alarms. Reducing this result to a rounded percentage would conceal both the alert volume and the weak coverage of particular families. A deployment decision requires an alert budget, local benign volume and a prospective recall estimate.
+
+\section{Conclusion}
+On 329,874 held-out flows the random forest offered the best overall ranking and fewest false alarms of the three models. The MLP traded a small loss in AP for lower batch inference latency. The manifest and leakage control establish what those estimates describe. The test cannot establish future-network performance or reliable coverage of attack families represented by only a handful of observations.
+
+\clearpage
+\begin{thebibliography}{5}
+\bibitem{cic} I. Sharafaldin, A. H. Lashkari and A. A. Ghorbani. Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization. ICISSP, 2018. \url{https://www.unb.ca/cic/datasets/ids-2017.html}.
+\bibitem{arp} D. Arp et al. Dos and Don'ts of Machine Learning in Computer Security. USENIX Security, 2022, pp. 3971--3988.
+\bibitem{engelen} G. Engelen, V. Rimmer and W. Joosen. Troubleshooting an Intrusion Detection Dataset: the CICIDS2017 Case Study. IEEE Security and Privacy Workshops, 2021, pp. 7--12. doi:10.1109/SPW53761.2021.00009.
+\bibitem{mirror} CICIDS2017, public archive mirror, \url{https://huggingface.co/datasets/bencorn/CICIDS2017}. MD5 independently reported by J. Meira, Chapter 5, \url{https://fenix.tecnico.ulisboa.pt/downloadFile/1689244997263067/82014-joao-meira_dissertacao.pdf}.
+\end{thebibliography}
+\onecolumn
+\section*{Appendix A. Notebook evidence}
+The images reproduce cells from the executed notebook, including their source, execution counters and outputs.
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell02.png}\par\smallskip{\small\textbf{Fig. A1.} Task 1. Raw label distribution by capture session and damaged label bytes.}\end{minipage}\par\medskip
+\clearpage
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell03.png}\par\smallskip{\small\textbf{Fig. A2.} Task 1. Counting repeated labelled rows and vectors with conflicting families.}\end{minipage}\par\medskip
+\clearpage
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell04.png}\par\smallskip{\small\textbf{Fig. A3.} Task 1. Invalid values, constant and identical columns, and the audit table.}\end{minipage}\par\medskip
+\clearpage
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell05.png}\par\smallskip{\small\textbf{Fig. A4.} Task 2. Canonical deduplication, split manifest and class counts.}\end{minipage}\par\medskip
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell06.png}\par\smallskip{\small\textbf{Fig. A5.} Task 2. Pairwise overlap of canonical hashes.}\end{minipage}\par\medskip
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell07.png}\par\smallskip{\small\textbf{Fig. A6.} Task 2. Fit preprocessing on training data and transform validation data (test transformation appears in Fig. A13).}\end{minipage}\par\medskip
+\clearpage
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell08.png}\par\smallskip{\small\textbf{Fig. A7.} Task 3. Baseline search loop, all validation scores and selected settings.}\end{minipage}\par\medskip
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell09.png}\par\smallskip{\small\textbf{Fig. A8.} Task 4. MLP model definition.}\end{minipage}\par\medskip
+\clearpage
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell10.png}\par\smallskip{\small\textbf{Fig. A9.} Task 4. Weighted training loop, checkpoint selection and early stopping.}\end{minipage}\par\medskip
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell11.png}\par\smallskip{\small\textbf{Fig. A10.} Task 4. Three seeds, sample variability, parameters and training cost.}\end{minipage}\par\medskip
+\clearpage
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell12.png}\par\smallskip{\small\textbf{Fig. A11.} Task 4. Learning curves for all three seeds.}\end{minipage}\par\medskip
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell13.png}\par\smallskip{\small\textbf{Fig. A12.} Task 5. Threshold selection, benchmark function and validation-selected model.}\end{minipage}\par\medskip
+\clearpage
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell14.png}\par\smallskip{\small\textbf{Fig. A13.} Task 5. Single clean test pass, full metric comparison and inference time.}\end{minipage}\par\medskip
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell15.png}\par\smallskip{\small\textbf{Fig. A14.} Task 5. Confusion matrix and per-family detection counts.}\end{minipage}\par\medskip
+\clearpage
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell16.png}\par\smallskip{\small\textbf{Fig. A15.} Task 5. Twelve error examples and counts of missed flows by family.}\end{minipage}\par\medskip
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell17.png}\par\smallskip{\small\textbf{Fig. A16.} Task 6. Deliberate leakage control and counts of test copies in training.}\end{minipage}\par\medskip
+\clearpage
+\noindent\begin{minipage}{\textwidth}\centering
+\includegraphics[width=.99\textwidth,height=.82\textheight,keepaspectratio]{evidence/cell18.png}\par\smallskip{\small\textbf{Fig. A17.} Task 6. Side-by-side metrics, costs and experiment totals.}\end{minipage}\par\medskip
+\clearpage
+\section*{Appendix B. Individual contribution and tool disclosure}
+This submission is prepared for Bigabyl Galiya, CS-2417. Galiya supplied the brief, specified the repository, confirmed permission to use generative AI and approved a verified mirror. OpenAI Codex assisted with acquisition, code, execution, visualization, report drafting, checks and packaging. The Git history identifies the automated work under the Codex author identity. Automated checks included archive digests, pairwise overlaps, split counts and agreement between report tables and notebook outputs. Individual explanations, independent review and the oral defence are the student's responsibility.
+\par This experiment used the public CIC dataset, NumPy, pandas, scikit-learn, PyTorch, matplotlib and Jupyter. The MLP weights were initialized from scratch. The notebook and training loop were prepared for this assignment, without external trained weights or imported experiment results.
+\par Repository and code: \url{https://github.com/bgabulova/1}. Data acquisition and environment: \texttt{db03002}. Executed experiment and result tables: \texttt{dcd7d14}. The subsequent report commit is identifiable by its message in the same repository.
+\end{document}

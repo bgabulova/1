@@ -1,0 +1,23 @@
+session,family,NaN_cells,Infinity_cells,negative_cells,excess_labelled_copies,conflicting_vector_rows,flows
+Friday-WorkingHours-Afternoon-DDos.pcap_ISCX,BENIGN,4,60,74795,2622,5,97718
+Friday-WorkingHours-Afternoon-DDos.pcap_ISCX,DDoS,0,4,46553,11,6,128027
+Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX,BENIGN,15,475,137437,5767,7,127537
+Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX,PortScan,0,252,71,68111,1053,158930
+Friday-WorkingHours-Morning.pcap_ISCX,BENIGN,28,196,214522,10840,10,189067
+Friday-WorkingHours-Morning.pcap_ISCX,Bot,0,20,0,13,0,1966
+Monday-WorkingHours.pcap_ISCX,BENIGN,64,810,524256,36991,33,529918
+Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX,BENIGN,18,396,267153,45988,620,288566
+Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX,Infiltration,0,0,4,0,0,36
+Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX,BENIGN,20,250,184584,15762,9,168186
+Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX,Web Attack - Brute Force,0,0,0,37,0,1507
+Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX,Web Attack - Sql Injection,0,0,0,0,0,21
+Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX,Web Attack - XSS,0,0,17,0,0,652
+Tuesday-WorkingHours.pcap_ISCX,BENIGN,201,321,455826,34545,33,432074
+Tuesday-WorkingHours.pcap_ISCX,FTP-Patator,0,6,1498,2005,0,7938
+Tuesday-WorkingHours.pcap_ISCX,SSH-Patator,0,0,14,2678,0,5897
+Wednesday-workingHours.pcap_ISCX,BENIGN,59,637,464959,46902,49,440031
+Wednesday-workingHours.pcap_ISCX,DoS GoldenEye,0,0,2587,11,0,10293
+Wednesday-workingHours.pcap_ISCX,DoS Hulk,949,949,67227,58224,5317,231073
+Wednesday-workingHours.pcap_ISCX,DoS Slowhttptest,0,0,3172,271,0,5499
+Wednesday-workingHours.pcap_ISCX,DoS slowloris,0,0,1642,422,2,5796
+Wednesday-workingHours.pcap_ISCX,Heartbleed,0,0,4,0,0,11

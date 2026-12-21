@@ -1,0 +1,5 @@
+model,C or max_depth,validation_AP
+Logistic,0.1,0.9648515446410486
+Logistic,1.0,0.9631629552614026
+Forest,12.0,0.9992960075437637
+Forest,20.0,0.9990148393406104

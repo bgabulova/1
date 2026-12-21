@@ -1,0 +1,11 @@
+finding,count,decision
+Raw flows,2830743,Eight labelled capture sessions
+Predictors,78,Trimmed header whitespace
+Repeated labelled rows,331200,Remove before partitioning
+Conflicting vectors,719,Exclude all ambiguous vectors
+NaN cells,1358,Impute using training means
+Infinite cells,4376,Treat as missing
+Negative cells,2446321,Clip nonnegative flow measurements at zero
+Constant columns,8,Fit variance filter on train
+Exact column copies,14,Retain one representative
+Repaired label strings,3,Preserve attack subtype
