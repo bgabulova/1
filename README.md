@@ -44,3 +44,5 @@ NumPy, classical model selection and scikit-learn use seed 2417. MLP runs use 24
 ## Hardware and runtime
 
 The measured run used Windows, an Intel Core i5-9300H CPU at 2.40 GHz, about 16 GiB RAM, two computation threads and PyTorch 2.6.0 CPU. The complete notebook took approximately 4 min 54 s, excluding archive download, environment installation and the additional grouped audit. Allow extra time on a machine with less available memory. Training time covers the final fit for each classical model and all epochs including validation for each MLP seed. Inference is the median of five warm runs per 10,000 preprocessed flows, excluding feature extraction, preprocessing and I/O.
+
+
